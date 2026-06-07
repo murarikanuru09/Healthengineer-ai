@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>HealthEngineer AI — Intelligent Symptom Diagnosis</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --primary: #00d4ff;
+  --primary-dim: rgba(0,212,255,0.12);
+  --primary-glow: rgba(0,212,255,0.35);
+  --accent: #00ff88;
+  --accent-dim: rgba(0,255,136,0.1);
+  --warn: #ffb300;
+  --danger: #ff4757;
+  --bg: #020b18;
+  --bg2: #040f1e;
+  --bg3: #071425;
+  --card: rgba(6,20,38,0.95);
+  --border: rgba(0,212,255,0.18);
+  --border2: rgba(0,212,255,0.08);
+  --text: #c8e8f5;
+  --text2: #6a9ab8;
+  --text3: #3a6a88;
+  --font-display: 'Orbitron', monospace;
+  --font-body: 'Exo 2', sans-serif;
+  --radius: 14px;
+  --radius-sm: 8px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ══════════════ CANVAS BG ══════════════ */
+#bgCanvas{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:0;pointer-events:none;opacity:0.55;
+}
+
+/* ══════════════ GRID OVERLAY ══════════════ */
+.grid-overlay{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+  background-size:60px 60px;
+}
+
+.wrap{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:28px 20px 60px;}
+
+/* ══════════════ HEADER ══════════════ */
+header{
+  text-align:center;
+  padding:48px 24px 40px;
+  margin-bottom:36px;
+  position:relative;
+}
+.badge-hackathon{
+  display:inline-flex;align-items:center;gap:7px;
+  background:linear-gradient(90deg,rgba(255,179,0,0.12),rgba(255,71,87,0.12));
+  border:1px solid rgba(255,179,0,0.35);
+  border-radius:30px;padding:5px 16px;
+  font-size:11px;font-family:var(--font-display);
+  color:var(--warn);letter-spacing:1.5px;
+  margin-bottom:22px;
+  animation:badgePulse 2.5s ease-in-out infinite;
+}
+@keyframes badgePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,179,0,0.2);}50%{box-shadow:0 0 16px 4px rgba(255,179,0,0.15);}}
+
+.logo-row{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:16px;}
+.logo-hex{
+  width:72px;height:72px;
+  background:linear-gradient(135deg,#001e35,#003a60);
+  border:2px solid var(--primary);
+  border-radius:18px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:34px;
+  position:relative;
+  box-shadow:0 0 32px rgba(0,212,255,0.3),inset 0 0 20px rgba(0,212,255,0.08);
+  animation:hexPulse 3s ease-in-out infinite;
+}
+@keyframes hexPulse{0%,100%{box-shadow:0 0 32px rgba(0,212,255,0.3),inset 0 0 20px rgba(0,212,255,0.08);}50%{box-shadow:0 0 52px rgba(0,212,255,0.5),inset 0 0 30px rgba(0,212,255,0.15);}}
+
+.logo-hex::after{
+  content:'';position:absolute;inset:-4px;
+  border-radius:22px;
+  border:1px solid rgba(0,212,255,0.15);
+}
+
+h1{
+  font-family:var(--font-display);
+  font-size:clamp(22px,5vw,38px);
+  font-weight:900;
+  letter-spacing:2px;
+  background:linear-gradient(90deg,var(--primary),#7ef8ff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  line-height:1.1;
+}
+.tagline{
+  font-size:14px;color:var(--text2);
+  margin-top:10px;letter-spacing:0.5px;
+  font-style:italic;font-weight:300;
+}
+.stats-row{
+  display:flex;justify-content:center;gap:32px;
+  margin-top:24px;flex-wrap:wrap;
+}
+.stat{text-align:center;}
+.stat-num{
+  font-family:var(--font-display);
+  font-size:20px;font-weight:700;
+  color:var(--primary);
+  text-shadow:0 0 12px var(--primary-glow);
+}
+.stat-label{font-size:11px;color:var(--text3);letter-spacing:0.5px;margin-top:2px;}
+
+.disclaimer{
+  margin-top:20px;
+  background:rgba(255,71,87,0.07);
+  border:1px solid rgba(255,71,87,0.22);
+  border-radius:var(--radius-sm);
+  padding:9px 18px;
+  font-size:12px;color:rgba(255,150,150,0.85);
+  display:inline-block;
+}
+
+/* ══════════════ PROGRESS STEPS ══════════════ */
+.steps-track{
+  display:flex;align-items:center;
+  justify-content:center;
+  gap:0;margin-bottom:32px;
+  padding:0 10px;
+}
+.step-item{
+  display:flex;flex-direction:column;align-items:center;
+  gap:8px;flex:1;max-width:180px;
+  position:relative;
+}
+.step-item:not(:last-child)::after{
+  content:'';
+  position:absolute;
+  top:20px;left:calc(50% + 20px);
+  width:calc(100% - 40px);
+  height:2px;
+  background:var(--border);
+  transition:background 0.5s;
+}
+.step-item.done:not(:last-child)::after{
+  background:linear-gradient(90deg,var(--primary),var(--accent));
+  box-shadow:0 0 8px var(--primary-glow);
+}
+.step-circle{
+  width:40px;height:40px;border-radius:50%;
+  border:2px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;
+  background:var(--bg3);
+  transition:all 0.4s;
+  font-family:var(--font-display);
+  font-size:13px;font-weight:700;
+  color:var(--text3);
+}
+.step-item.active .step-circle{
+  border-color:var(--primary);
+  color:var(--primary);
+  background:var(--primary-dim);
+  box-shadow:0 0 20px var(--primary-glow);
+  animation:stepPulse 1.5s ease-in-out infinite;
+}
+.step-item.done .step-circle{
+  border-color:var(--accent);
+  color:var(--accent);
+  background:var(--accent-dim);
+  box-shadow:0 0 14px rgba(0,255,136,0.3);
+}
+@keyframes stepPulse{0%,100%{box-shadow:0 0 20px var(--primary-glow);}50%{box-shadow:0 0 34px rgba(0,212,255,0.6);}}
+.step-label{font-size:11px;color:var(--text3);letter-spacing:0.5px;text-align:center;font-family:var(--font-display);}
+.step-item.active .step-label{color:var(--primary);}
+.step-item.done .step-label{color:var(--accent);}
+
+/* ══════════════ CARDS ══════════════ */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:28px 30px;
+  margin-bottom:20px;
+  position:relative;
+  overflow:hidden;
+  backdrop-filter:blur(12px);
+  transition:border-color 0.3s,box-shadow 0.3s;
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--primary),transparent);
+  opacity:0.6;
+}
+.card:hover{border-color:rgba(0,212,255,0.3);box-shadow:0 0 30px rgba(0,212,255,0.07);}
+
+.card-title{
+  font-family:var(--font-display);
+  font-size:13px;
+  font-weight:600;
+  color:var(--primary);
+  letter-spacing:1.5px;
+  margin-bottom:22px;
+  display:flex;align-items:center;gap:10px;
+  text-transform:uppercase;
+}
+.card-title span{font-size:18px;}
+
+/* ══════════════ FORM FIELDS ══════════════ */
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px;}
+
+.field{display:flex;flex-direction:column;gap:7px;}
+.field label{
+  font-size:11px;
+  color:var(--text2);
+  letter-spacing:1px;
+  text-transform:uppercase;
+  font-family:var(--font-display);
+  font-weight:600;
+}
+.field input,.field select,.field textarea{
+  background:rgba(0,10,25,0.8);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:11px 15px;
+  color:var(--text);
+  font-size:14px;
+  font-family:var(--font-body);
+  outline:none;
+  transition:border-color 0.2s,box-shadow 0.2s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(0,212,255,0.1);
+}
+.field select option{background:#040f1e;color:var(--text);}
+.field input::placeholder{color:var(--text3);}
+
+/* ══════════════ SYMPTOM TAGS ══════════════ */
+.symptom-row{display:flex;gap:10px;margin-bottom:14px;}
+.symptom-row input{flex:1;}
+.btn-add{
+  background:transparent;
+  border:1px solid var(--primary);
+  color:var(--primary);
+  border-radius:var(--radius-sm);
+  padding:11px 22px;
+  cursor:pointer;
+  font-family:var(--font-display);
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:1px;
+  white-space:nowrap;
+  transition:all 0.2s;
+}
+.btn-add:hover{background:var(--primary-dim);box-shadow:0 0 14px var(--primary-glow);}
+
+.tags-wrap{
+  display:flex;flex-wrap:wrap;gap:8px;
+  min-height:38px;padding:4px 0;
+}
+.tag{
+  background:rgba(0,212,255,0.1);
+  border:1px solid rgba(0,212,255,0.3);
+  color:var(--primary);
+  border-radius:30px;
+  padding:5px 14px;
+  font-size:13px;
+  display:flex;align-items:center;gap:7px;
+  font-family:var(--font-body);
+  animation:tagIn 0.2s ease;
+}
+@keyframes tagIn{from{opacity:0;transform:scale(0.85);}to{opacity:1;transform:scale(1);}}
+.tag-x{cursor:pointer;color:var(--text3);font-size:15px;line-height:1;}
+.tag-x:hover{color:var(--danger);}
+
+.quick-label{font-size:11px;color:var(--text3);margin:12px 0 8px;letter-spacing:0.5px;}
+.quick-wrap{display:flex;flex-wrap:wrap;gap:7px;}
+.qtag{
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border2);
+  color:var(--text3);
+  border-radius:30px;
+  padding:4px 12px;font-size:12px;
+  cursor:pointer;transition:all 0.2s;
+}
+.qtag:hover{background:var(--primary-dim);border-color:var(--primary);color:var(--primary);}
+
+/* ══════════════ ANALYZE BUTTON ══════════════ */
+.btn-analyze{
+  width:100%;
+  background:linear-gradient(135deg,#00487a,#007db3,#00a8e0);
+  border:none;
+  color:#fff;
+  border-radius:var(--radius);
+  padding:18px;
+  font-size:16px;
+  font-weight:700;
+  font-family:var(--font-display);
+  letter-spacing:2px;
+  cursor:pointer;
+  transition:all 0.25s;
+  position:relative;
+  overflow:hidden;
+  margin-bottom:28px;
+  text-transform:uppercase;
+}
+.btn-analyze::before{
+  content:'';
+  position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,0.08),transparent);
+  pointer-events:none;
+}
+.btn-analyze::after{
+  content:'';
+  position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);
+  transition:left 0.5s;
+}
+.btn-analyze:hover::after{left:150%;}
+.btn-analyze:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,168,224,0.4);}
+.btn-analyze:disabled{opacity:0.5;transform:none;cursor:not-allowed;}
+
+/* ══════════════ LOADING ══════════════ */
+.loading-card{text-align:center;padding:52px 28px;}
+.loader-ring{
+  width:72px;height:72px;
+  border:3px solid var(--border2);
+  border-top:3px solid var(--primary);
+  border-right:3px solid var(--accent);
+  border-radius:50%;
+  margin:0 auto 24px;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-steps{display:flex;flex-direction:column;gap:10px;margin-top:20px;max-width:320px;margin-left:auto;margin-right:auto;}
+.lstep{
+  display:flex;align-items:center;gap:10px;
+  font-size:13px;color:var(--text3);
+  padding:8px 14px;
+  border-radius:var(--radius-sm);
+  background:rgba(0,212,255,0.03);
+  border:1px solid var(--border2);
+  transition:all 0.4s;
+}
+.lstep.active{color:var(--primary);background:var(--primary-dim);border-color:rgba(0,212,255,0.25);}
+.lstep.done{color:var(--accent);background:var(--accent-dim);border-color:rgba(0,255,136,0.2);}
+.lstep-icon{font-size:15px;width:20px;text-align:center;}
+
+/* ══════════════ RESULTS ══════════════ */
+.result-header{
+  display:flex;align-items:flex-start;gap:18px;
+  margin-bottom:24px;
+  padding-bottom:20px;
+  border-bottom:1px solid var(--border2);
+}
+.result-icon-big{font-size:42px;flex-shrink:0;}
+.disease-name{
+  font-family:var(--font-display);
+  font-size:clamp(18px,3vw,26px);
+  font-weight:700;
+  color:#e8f8ff;
+  margin-bottom:6px;
+  line-height:1.2;
+}
+.sev-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 13px;border-radius:20px;
+  font-size:11px;font-weight:700;font-family:var(--font-display);
+  letter-spacing:0.8px;text-transform:uppercase;
+}
+.sev-mild{background:rgba(0,255,136,0.12);color:#00ff88;border:1px solid rgba(0,255,136,0.3);}
+.sev-moderate{background:rgba(255,179,0,0.12);color:#ffb300;border:1px solid rgba(255,179,0,0.3);}
+.sev-severe{background:rgba(255,71,87,0.12);color:#ff4757;border:1px solid rgba(255,71,87,0.3);}
+
+.conf-bar-wrap{margin-top:10px;}
+.conf-label{font-size:11px;color:var(--text3);margin-bottom:5px;font-family:var(--font-display);letter-spacing:0.5px;}
+.conf-bar{
+  height:6px;background:rgba(255,255,255,0.06);
+  border-radius:3px;overflow:hidden;width:220px;
+}
+.conf-fill{
+  height:100%;border-radius:3px;
+  background:linear-gradient(90deg,var(--primary),var(--accent));
+  box-shadow:0 0 8px var(--primary-glow);
+  transition:width 1s ease;
+}
+
+.sec-head{
+  font-family:var(--font-display);
+  font-size:11px;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  color:var(--text2);
+  margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;
+}
+.sec-head::after{
+  content:'';flex:1;height:1px;
+  background:linear-gradient(90deg,var(--border),transparent);
+}
+
+.disease-desc{
+  font-size:14px;color:var(--text2);
+  line-height:1.75;padding:14px 18px;
+  background:rgba(0,212,255,0.04);
+  border-left:3px solid var(--primary);
+  border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.weak-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.weak-item{
+  background:rgba(255,179,0,0.06);
+  border:1px solid rgba(255,179,0,0.18);
+  border-radius:var(--radius-sm);
+  padding:11px 14px;
+  font-size:13px;color:#fde68a;
+  display:flex;gap:9px;align-items:flex-start;
+  line-height:1.5;
+}
+.weak-item-icon{flex-shrink:0;margin-top:1px;}
+
+.med-list{display:flex;flex-direction:column;gap:12px;}
+.med-item{
+  background:rgba(0,255,136,0.05);
+  border:1px solid rgba(0,255,136,0.18);
+  border-radius:var(--radius-sm);
+  padding:15px 18px;
+  transition:border-color 0.2s;
+}
+.med-item:hover{border-color:rgba(0,255,136,0.35);}
+.med-top{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.med-name{font-size:15px;font-weight:600;color:#00ff88;font-family:var(--font-display);font-size:13px;letter-spacing:0.5px;}
+.med-type{
+  font-size:10px;padding:2px 9px;border-radius:10px;
+  font-family:var(--font-display);letter-spacing:0.5px;font-weight:700;
+}
+.type-otc{background:rgba(0,212,255,0.12);color:var(--primary);border:1px solid rgba(0,212,255,0.25);}
+.type-rx{background:rgba(255,71,87,0.12);color:#ff8a94;border:1px solid rgba(255,71,87,0.25);}
+.type-sup{background:rgba(255,179,0,0.12);color:var(--warn);border:1px solid rgba(255,179,0,0.25);}
+.med-purpose{font-size:13px;color:#86efac;line-height:1.5;}
+.med-dosage{font-size:12px;color:#4ade80;margin-top:5px;opacity:0.8;}
+.med-note{font-size:12px;color:var(--warn);margin-top:5px;opacity:0.85;}
+
+.specialist-box{
+  background:rgba(0,212,255,0.06);
+  border:1px solid rgba(0,212,255,0.22);
+  border-radius:var(--radius-sm);
+  padding:14px 18px;
+  font-size:14px;color:var(--primary);
+  display:flex;align-items:center;gap:12px;
+}
+
+.advice-box{
+  background:rgba(139,92,246,0.06);
+  border:1px solid rgba(139,92,246,0.22);
+  border-radius:var(--radius-sm);
+  padding:16px 18px;
+  font-size:14px;color:#c4b5fd;
+  line-height:1.75;
+}
+
+.alt-wrap{margin-top:10px;font-size:13px;color:var(--text3);display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.alt-chip{
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border2);
+  border-radius:20px;padding:3px 11px;
+  font-size:12px;color:var(--text3);
+}
+
+.urgent-box{
+  background:rgba(255,71,87,0.1);
+  border:2px solid rgba(255,71,87,0.4);
+  border-radius:var(--radius-sm);
+  padding:14px 18px;
+  color:#ff8a94;font-size:14px;font-weight:600;
+  margin-bottom:20px;
+  display:flex;align-items:center;gap:10px;
+  animation:urgentPulse 1.5s ease-in-out infinite;
+}
+@keyframes urgentPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,71,87,0.2);}50%{box-shadow:0 0 20px 4px rgba(255,71,87,0.15);}}
+
+.error-box{
+  background:rgba(255,71,87,0.07);
+  border:1px solid rgba(255,71,87,0.25);
+  border-radius:var(--radius-sm);
+  padding:18px;color:#fca5a5;font-size:14px;
+}
+
+/* ══════════════ SCAN ANIMATION ══════════════ */
+.scan-line{
+  position:absolute;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--primary),transparent);
+  top:0;animation:scanDown 2.5s linear infinite;
+  opacity:0;
+}
+.loading-card .scan-line{opacity:1;}
+@keyframes scanDown{0%{top:0;opacity:1;}100%{top:100%;opacity:0;}}
+
+/* ══════════════ RESULT SECTION ANIMATION ══════════════ */
+.result-section{animation:fadeUp 0.5s ease forwards;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+
+/* ══════════════ FOOTER ══════════════ */
+footer{
+  text-align:center;margin-top:40px;
+  padding-top:24px;
+  border-top:1px solid var(--border2);
+}
+.footer-brand{
+  font-family:var(--font-display);
+  font-size:13px;letter-spacing:2px;
+  background:linear-gradient(90deg,var(--primary),var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:6px;
+}
+.footer-note{font-size:11px;color:var(--text3);font-style:italic;}
+
+/* ══════════════ PULSE DOT ══════════════ */
+.live-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--accent);
+  display:inline-block;
+  box-shadow:0 0 8px var(--accent);
+  animation:livePulse 1s ease-in-out infinite;
+}
+@keyframes livePulse{0%,100%{transform:scale(1);}50%{transform:scale(1.4);}}
+
+/* ══════════════ RESPONSIVE ══════════════ */
+@media(max-width:660px){
+  .grid-3{grid-template-columns:1fr 1fr;}
+  .grid-2{grid-template-columns:1fr;}
+  .weak-grid{grid-template-columns:1fr;}
+  .steps-track{gap:0;}
+  .step-label{font-size:9px;}
+  .stat-num{font-size:16px;}
+}
+@media(max-width:420px){
+  .grid-3{grid-template-columns:1fr;}
+  header{padding:32px 12px 28px;}
+}
+
+/* ══════════════ MOBILE NOTIFICATION ══════════════ */
+.notif-container{
+  position:fixed;
+  top:18px;right:18px;
+  z-index:9999;
+  display:flex;flex-direction:column;gap:12px;
+  max-width:340px;width:calc(100vw - 36px);
+  pointer-events:none;
+}
+.notif{
+  background:rgba(4,15,30,0.97);
+  border:1px solid rgba(0,212,255,0.35);
+  border-radius:16px;
+  padding:0;
+  overflow:hidden;
+  box-shadow:0 8px 40px rgba(0,0,0,0.6),0 0 24px rgba(0,212,255,0.12);
+  transform:translateX(120%);
+  opacity:0;
+  transition:transform 0.45s cubic-bezier(0.34,1.56,0.64,1), opacity 0.35s ease;
+  pointer-events:all;
+  backdrop-filter:blur(20px);
+}
+.notif.show{transform:translateX(0);opacity:1;}
+.notif.hide{transform:translateX(120%);opacity:0;}
+
+.notif-top-bar{
+  height:4px;
+  background:linear-gradient(90deg,var(--primary),var(--accent));
+  animation:notifBar 4s linear forwards;
+}
+@keyframes notifBar{from{width:100%;}to{width:0%;}}
+
+.notif-inner{padding:14px 16px;}
+.notif-header{
+  display:flex;align-items:center;gap:10px;
+  margin-bottom:10px;
+}
+.notif-app-icon{
+  width:32px;height:32px;
+  background:linear-gradient(135deg,#003a60,#007db3);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;
+  border:1px solid rgba(0,212,255,0.3);
+}
+.notif-app-name{
+  font-family:var(--font-display);
+  font-size:11px;font-weight:700;
+  color:var(--primary);letter-spacing:1px;
+  text-transform:uppercase;
+}
+.notif-time{
+  margin-left:auto;
+  font-size:11px;color:var(--text3);
+  font-family:var(--font-body);
+}
+.notif-close{
+  width:20px;height:20px;
+  background:rgba(255,255,255,0.06);
+  border:none;border-radius:50%;
+  color:var(--text3);cursor:pointer;
+  font-size:12px;display:flex;
+  align-items:center;justify-content:center;
+  transition:background 0.2s;flex-shrink:0;
+}
+.notif-close:hover{background:rgba(255,71,87,0.2);color:#ff4757;}
+
+.notif-title{
+  font-family:var(--font-display);
+  font-size:13px;font-weight:700;
+  color:#e0f8ff;margin-bottom:5px;
+  letter-spacing:0.5px;
+}
+.notif-body{
+  font-size:12px;color:var(--text2);
+  line-height:1.5;
+}
+.notif-tags{
+  display:flex;flex-wrap:wrap;gap:6px;
+  margin-top:10px;
+}
+.notif-tag{
+  padding:3px 10px;border-radius:20px;
+  font-size:11px;font-family:var(--font-display);
+  font-weight:700;letter-spacing:0.5px;
+}
+.ntag-disease{background:rgba(0,212,255,0.12);color:var(--primary);border:1px solid rgba(0,212,255,0.3);}
+.ntag-sev-mild{background:rgba(0,255,136,0.12);color:#00ff88;border:1px solid rgba(0,255,136,0.3);}
+.ntag-sev-moderate{background:rgba(255,179,0,0.12);color:#ffb300;border:1px solid rgba(255,179,0,0.3);}
+.ntag-sev-severe{background:rgba(255,71,87,0.12);color:#ff4757;border:1px solid rgba(255,71,87,0.3);}
+.ntag-urgent{background:rgba(255,71,87,0.18);color:#ff4757;border:1px solid rgba(255,71,87,0.5);animation:urgentPulse 1s ease-in-out infinite;}
+
+.notif-divider{height:1px;background:var(--border2);margin:10px 0;}
+.notif-action{
+  display:flex;align-items:center;justify-content:space-between;
+}
+.notif-action-btn{
+  font-size:12px;color:var(--primary);
+  font-family:var(--font-display);
+  letter-spacing:0.5px;cursor:pointer;
+  background:none;border:none;
+  padding:0;
+}
+.notif-action-btn:hover{text-decoration:underline;}
+.notif-vibrate{
+  font-size:18px;
+  animation:vibrateIcon 0.4s ease 3;
+}
+@keyframes vibrateIcon{
+  0%,100%{transform:rotate(0deg);}
+  25%{transform:rotate(-15deg);}
+  75%{transform:rotate(15deg);}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="grid-overlay"></div>
+<!-- NOTIFICATION CONTAINER -->
+<div class="notif-container" id="notifContainer"></div>
+
+<div class="wrap">
+
+<!-- ══════ HEADER ══════ -->
+<header>
+  <div class="badge-hackathon">
+    <span class="live-dot"></span>
+    HACKATHON PROJECT 2025
+  </div>
+  <div class="logo-row">
+    <div class="logo-hex">⚕</div>
+    <div style="text-align:left;">
+      <h1>HealthEngineer AI</h1>
+      <div class="tagline">Engineering Precision Diagnosis · Powered by Anthropic Claude</div>
+    </div>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-num">500+</div><div class="stat-label">Diseases Detected</div></div>
+    <div class="stat"><div class="stat-num">AI</div><div class="stat-label">Powered Engine</div></div>
+    <div class="stat"><div class="stat-num">24/7</div><div class="stat-label">Available</div></div>
+    <div class="stat"><div class="stat-num">Free</div><div class="stat-label">No Cost</div></div>
+  </div>
+  <div class="disclaimer">⚕ Educational use only. Not a replacement for licensed medical advice.</div>
+</header>
+
+<!-- ══════ PROGRESS STEPS ══════ -->
+<div class="steps-track" id="stepsTrack">
+  <div class="step-item active" id="step1">
+    <div class="step-circle">01</div>
+    <div class="step-label">Patient Info</div>
+  </div>
+  <div class="step-item" id="step2">
+    <div class="step-circle">02</div>
+    <div class="step-label">Symptoms</div>
+  </div>
+  <div class="step-item" id="step3">
+    <div class="step-circle">03</div>
+    <div class="step-label">AI Analysis</div>
+  </div>
+  <div class="step-item" id="step4">
+    <div class="step-circle">04</div>
+    <div class="step-label">Diagnosis</div>
+  </div>
+</div>
+
+<!-- ══════ PATIENT INFO CARD ══════ -->
+<div class="card" id="patientCard">
+  <div class="card-title"><span>👤</span> Patient Information</div>
+  <div class="grid-3">
+    <div class="field">
+      <label>Full Name</label>
+      <input type="text" id="patientName" placeholder="e.g. Murari K." oninput="updateSteps()"/>
+    </div>
+    <div class="field">
+      <label>Age</label>
+      <input type="number" id="patientAge" placeholder="e.g. 20" min="1" max="120" oninput="updateSteps()"/>
+    </div>
+    <div class="field">
+      <label>Gender</label>
+      <select id="patientGender" onchange="updateSteps()">
+        <option value="">Select</option>
+        <option>Male</option>
+        <option>Female</option>
+        <option>Other</option>
+      </select>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="field">
+      <label>Symptom Duration</label>
+      <select id="duration" onchange="updateSteps()">
+        <option value="">Select duration</option>
+        <option>Less than 24 hours</option>
+        <option>1–3 days</option>
+        <option>3–7 days</option>
+        <option>1–2 weeks</option>
+        <option>More than 2 weeks</option>
+        <option>Chronic / Ongoing</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Severity Level</label>
+      <select id="severity" onchange="updateSteps()">
+        <option value="">Select severity</option>
+        <option>Mild</option>
+        <option>Moderate</option>
+        <option>Severe</option>
+        <option>Very severe / Emergency</option>
+      </select>
+    </div>
+  </div>
+  <div class="field">
+    <label>Medical History (optional)</label>
+    <input type="text" id="medHistory" placeholder="e.g. Diabetes, Hypertension, Asthma…"/>
+  </div>
+</div>
+
+<!-- ══════ SYMPTOMS CARD ══════ -->
+<div class="card" id="sympCard">
+  <div class="card-title"><span>🔬</span> Symptom Input</div>
+  <div class="symptom-row">
+    <input type="text" id="sympInput" placeholder="Type a symptom and press Add or Enter…" onkeydown="if(event.key==='Enter')addSymptom()"/>
+    <button class="btn-add" onclick="addSymptom()">+ ADD</button>
+  </div>
+  <div class="tags-wrap" id="tagsWrap"></div>
+  <div class="quick-label">⚡ Quick Add — Common Symptoms:</div>
+  <div class="quick-wrap" id="quickWrap"></div>
+</div>
+
+<!-- ══════ ANALYZE BUTTON ══════ -->
+<button class="btn-analyze" id="analyzeBtn" onclick="analyze()">
+  ⚙ YOUR DIAGNOSIS
+</button>
+
+<!-- ══════ LOADING ══════ -->
+<div class="card loading-card" id="loadingCard" style="display:none;">
+  <div class="scan-line"></div>
+  <div class="loader-ring"></div>
+  <div style="font-family:var(--font-display);font-size:14px;color:var(--primary);letter-spacing:2px;">ANALYZING SYMPTOMS</div>
+  <div style="font-size:13px;color:var(--text3);margin-top:6px;font-style:italic;">AI is cross-referencing clinical database…</div>
+  <div class="loading-steps" id="loadingSteps">
+    <div class="lstep active" id="ls1"><span class="lstep-icon">📋</span> Reading patient profile</div>
+    <div class="lstep" id="ls2"><span class="lstep-icon">🔍</span> Matching symptom patterns</div>
+    <div class="lstep" id="ls3"><span class="lstep-icon">🧬</span> Cross-referencing diseases</div>
+    <div class="lstep" id="ls4"><span class="lstep-icon">💊</span> Compiling medicine list</div>
+    <div class="lstep" id="ls5"><span class="lstep-icon">✅</span> Generating final report</div>
+  </div>
+</div>
+
+<!-- ══════ RESULTS ══════ -->
+<div id="resultWrap"></div>
+
+<!-- ══════ FOOTER ══════ -->
+<footer>
+  <div class="footer-brand">HEALTHENGINEER AI</div>
+  <div class="footer-note">Built for Hackathon 2025 &nbsp;·&nbsp; Powered by Anthropic Claude &nbsp;·&nbsp; For informational &amp; educational use only</div>
+  <div class="footer-note" style="margin-top:4px;">Developed by Kanuru Murari · RGUKT Srikakulam · B.Tech AI &amp; ML 2025–2029</div>
+</footer>
+
+</div><!-- /wrap -->
+
+<script>
+/* ══════════════ PARTICLE BACKGROUND ══════════════ */
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+function randomParticle() {
+  return {
+    x: Math.random() * W, y: Math.random() * H,
+    r: Math.random() * 1.5 + 0.3,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    alpha: Math.random() * 0.6 + 0.1,
+    color: Math.random() > 0.5 ? '#00d4ff' : '#00ff88'
+  };
+}
+
+for (let i = 0; i < 110; i++) particles.push(randomParticle());
+
+function drawParticles() {
+  ctx.clearRect(0, 0, W, H);
+  particles.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.alpha;
+    ctx.fill();
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+      Object.assign(p, randomParticle());
+    }
+  });
+  // draw connections
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 90) {
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = '#00d4ff';
+        ctx.globalAlpha = (1 - dist / 90) * 0.08;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+/* ══════════════ QUICK SYMPTOMS ══════════════ */
+const QUICK = [
+  'Fever','Headache','Cough','Fatigue','Nausea','Vomiting','Diarrhea',
+  'Chest pain','Shortness of breath','Sore throat','Body aches','Dizziness',
+  'Rash','Joint pain','Abdominal pain','Runny nose','Loss of appetite',
+  'Night sweats','Chills','Back pain','Swollen lymph nodes','Blurred vision',
+  'Muscle cramps','Palpitations','Frequent urination'
+];
+let symptoms = [];
+
+(function buildQuick() {
+  const w = document.getElementById('quickWrap');
+  QUICK.forEach(s => {
+    const el = document.createElement('span');
+    el.className = 'qtag';
+    el.textContent = s;
+    el.onclick = () => addSymptomText(s);
+    w.appendChild(el);
+  });
+})();
+
+document.getElementById('sympInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addSymptom();
+});
+
+function addSymptom() {
+  const v = document.getElementById('sympInput').value.trim();
+  if (v) { addSymptomText(v); document.getElementById('sympInput').value = ''; }
+}
+
+function addSymptomText(s) {
+  const n = s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  if (symptoms.includes(n)) return;
+  symptoms.push(n);
+  renderTags();
+  updateSteps();
+}
+
+function removeSymptom(s) {
+  symptoms = symptoms.filter(x => x !== s);
+  renderTags();
+  updateSteps();
+}
+
+function renderTags() {
+  const c = document.getElementById('tagsWrap');
+  c.innerHTML = '';
+  symptoms.forEach(s => {
+    const t = document.createElement('div');
+    t.className = 'tag';
+    t.innerHTML = `${s} <span class="tag-x" onclick="removeSymptom('${s.replace(/'/g,"\\'")}')">&times;</span>`;
+    c.appendChild(t);
+  });
+}
+
+/* ══════════════ PROGRESS STEPS ══════════════ */
+function updateSteps() {
+  const name = document.getElementById('patientName').value.trim();
+  const age  = document.getElementById('patientAge').value;
+  const s1done = name || age;
+  const s2done = symptoms.length > 0;
+
+  setStep(1, s1done ? 'done' : 'active');
+  setStep(2, s2done ? 'done' : s1done ? 'active' : '');
+  setStep(3, '');
+  setStep(4, '');
+}
+
+function setStep(n, state) {
+  const el = document.getElementById('step' + n);
+  el.classList.remove('active', 'done');
+  if (state === 'active') el.classList.add('active');
+  if (state === 'done')   el.classList.add('done');
+  if (state === 'done')   el.querySelector('.step-circle').textContent = '✓';
+  else                    el.querySelector('.step-circle').textContent = '0' + n;
+}
+
+/* ══════════════ LOADING ANIMATION ══════════════ */
+function animateLoadingSteps() {
+  const steps = ['ls1','ls2','ls3','ls4','ls5'];
+  let i = 0;
+  steps.forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('active','done');
+  });
+  document.getElementById('ls1').classList.add('active');
+
+  const iv = setInterval(() => {
+    if (i < steps.length - 1) {
+      document.getElementById(steps[i]).classList.remove('active');
+      document.getElementById(steps[i]).classList.add('done');
+      i++;
+      document.getElementById(steps[i]).classList.add('active');
+    } else {
+      clearInterval(iv);
+    }
+  }, 900);
+  return iv;
+}
+
+/* ══════════════ MAIN ANALYSIS ══════════════ */
+async function analyze() {
+  if (symptoms.length === 0) {
+    alert('Please add at least one symptom before analyzing.');
+    return;
+  }
+
+  const name    = document.getElementById('patientName').value.trim() || 'Patient';
+  const age     = document.getElementById('patientAge').value;
+  const gender  = document.getElementById('patientGender').value;
+  const dur     = document.getElementById('duration').value;
+  const sev     = document.getElementById('severity').value;
+  const history = document.getElementById('medHistory').value.trim();
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = "⚙ PROCESSING…";
+  document.getElementById('loadingCard').style.display = 'block';
+  document.getElementById('resultWrap').innerHTML = '';
+
+  setStep(3, 'active');
+  const loadIv = animateLoadingSteps();
+
+  const prompt = `You are HealthEngineer AI, an expert clinical AI assistant.
+Analyze the patient below and produce a full diagnostic report.
+
+PATIENT:
+- Name: ${name}
+- Age: ${age || 'Not specified'}
+- Gender: ${gender || 'Not specified'}
+- Symptoms: ${symptoms.join(', ')}
+- Duration: ${dur || 'Not specified'}
+- Severity: ${sev || 'Not specified'}
+- Medical History: ${history || 'None provided'}
+
+Respond ONLY with a valid JSON object — zero preamble, zero markdown fences.
+
+{
+  "disease": {
+    "name": "Primary diagnosis",
+    "confidence": "High | Medium | Low",
+    "confidence_pct": 85,
+    "severity_level": "Mild | Moderate | Severe",
+    "description": "2–3 sentence clinical description",
+    "alternative_conditions": ["alt 1", "alt 2", "alt 3"]
+  },
+  "weaknesses": [
+    "Organ/system impact 1",
+    "Organ/system impact 2",
+    "Organ/system impact 3",
+    "Organ/system impact 4"
+  ],
+  "medicines": [
+    {
+      "name": "Medicine name",
+      "type": "OTC | Prescription | Supplement",
+      "purpose": "Role in treatment",
+      "dosage": "Typical adult dose",
+      "note": "Key caution or instruction"
+    },
+    {
+      "name": "Medicine 2",
+      "type": "OTC | Prescription | Supplement",
+      "purpose": "Purpose",
+      "dosage": "Dosage",
+      "note": "Note"
+    },
+    {
+      "name": "Medicine 3",
+      "type": "OTC | Prescription | Supplement",
+      "purpose": "Purpose",
+      "dosage": "Dosage",
+      "note": "Note"
+    }
+  ],
+  "specialist": "Specialist type",
+  "lifestyle_advice": "3–4 sentences of specific home-care advice",
+  "tests_recommended": ["Test 1", "Test 2", "Test 3"],
+  "urgent": false
+}`;
+
+  try {
+    const res  = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1800,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data  = await res.json();
+    const raw   = (data.content || []).map(b => b.text || '').join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+    clearInterval(loadIv);
+    setStep(3, 'done');
+    setStep(4, 'done');
+    renderResult(result, name);
+    showNotification(result, name);
+  } catch (err) {
+    clearInterval(loadIv);
+    setStep(3, '');
+    document.getElementById('resultWrap').innerHTML =
+      `<div class="card"><div class="error-box">⚠ Analysis failed. Please check your connection and try again.<br><small style="opacity:0.6">${err.message}</small></div></div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚙ YOUR DIAGNOSIS';
+    document.getElementById('loadingCard').style.display = 'none';
+  }
+}
+
+/* ══════════════ RENDER RESULT ══════════════ */
+function renderResult(r, name) {
+  const sevClass = { 'Severe': 'sev-severe', 'Moderate': 'sev-moderate', 'Mild': 'sev-mild' }[r.disease.severity_level] || 'sev-mild';
+  const confPct  = Math.min(100, Math.max(10, r.disease.confidence_pct || (r.disease.confidence === 'High' ? 88 : r.disease.confidence === 'Medium' ? 60 : 35)));
+
+  const urgHTML = r.urgent
+    ? `<div class="urgent-box">🚨 EMERGENCY ALERT — Seek immediate medical care. These symptoms may indicate a critical condition.</div>` : '';
+
+  const altHTML = (r.disease.alternative_conditions || []).length
+    ? `<div class="alt-wrap">Also consider: ${(r.disease.alternative_conditions||[]).map(a=>`<span class="alt-chip">${a}</span>`).join('')}</div>` : '';
+
+  const weakHTML = (r.weaknesses || []).map(w =>
+    `<div class="weak-item"><span class="weak-item-icon">⚠</span>${w}</div>`).join('');
+
+  const medHTML = (r.medicines || []).map(m => {
+    const tc = m.type === 'OTC' ? 'type-otc' : m.type === 'Prescription' ? 'type-rx' : 'type-sup';
+    return `<div class="med-item">
+      <div class="med-top">
+        <div class="med-name">💊 ${m.name}</div>
+        <span class="med-type ${tc}">${m.type}</span>
+      </div>
+      <div class="med-purpose">${m.purpose}</div>
+      <div class="med-dosage">📋 ${m.dosage}</div>
+      ${m.note ? `<div class="med-note">⚠ ${m.note}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const testsHTML = (r.tests_recommended || []).length
+    ? `<div class="card result-section" style="margin-bottom:16px;">
+        <div class="card-title"><span>🧪</span> Recommended Tests</div>
+        <div style="display:flex;flex-wrap:wrap;gap:9px;">
+          ${(r.tests_recommended||[]).map(t=>`<span style="background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.25);border-radius:20px;padding:5px 14px;font-size:13px;color:#c4b5fd;">${t}</span>`).join('')}
+        </div>
+      </div>` : '';
+
+  document.getElementById('resultWrap').innerHTML = `
+    <div class="card result-section">
+      ${urgHTML}
+      <div class="result-header">
+        <div class="result-icon-big">🩺</div>
+        <div style="flex:1;">
+          <div style="font-size:12px;color:var(--text3);font-family:var(--font-display);letter-spacing:1px;margin-bottom:6px;">DIAGNOSIS FOR ${name.toUpperCase()}</div>
+          <div class="disease-name">${r.disease.name}</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;">
+            <span class="sev-pill ${sevClass}">${r.disease.severity_level}</span>
+            <span style="font-size:12px;color:var(--text3);">Confidence: <strong style="color:var(--primary);">${r.disease.confidence}</strong></span>
+          </div>
+          <div class="conf-bar-wrap">
+            <div class="conf-label">AI Confidence Score</div>
+            <div class="conf-bar"><div class="conf-fill" style="width:0%" id="confFill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-head">🔬 Clinical Overview</div>
+      <div class="disease-desc">${r.disease.description}</div>
+      ${altHTML}
+    </div>
+
+    <div class="card result-section" style="margin-bottom:16px;">
+      <div class="card-title"><span>⚠</span> Body Weaknesses &amp; Organ Impacts</div>
+      <div class="weak-grid">${weakHTML}</div>
+    </div>
+
+    <div class="card result-section" style="margin-bottom:16px;">
+      <div class="card-title"><span>💊</span> Recommended Medicines</div>
+      <div class="med-list">${medHTML}</div>
+    </div>
+
+    ${testsHTML}
+
+    <div class="card result-section" style="margin-bottom:16px;">
+      <div class="card-title"><span>🏥</span> Specialist Referral</div>
+      <div class="specialist-box">👨‍⚕️ &nbsp;<strong>${r.specialist}</strong></div>
+    </div>
+
+    <div class="card result-section" style="margin-bottom:16px;">
+      <div class="card-title"><span>🌿</span> Lifestyle &amp; Home Care</div>
+      <div class="advice-box">${r.lifestyle_advice}</div>
+    </div>
+
+    <div style="text-align:center;font-size:11px;color:var(--text3);margin-top:8px;font-style:italic;">
+      HealthEngineer AI diagnosis is for informational purposes only. Always consult a licensed medical professional.
+    </div>`;
+
+  // animate confidence bar
+  setTimeout(() => {
+    const fill = document.getElementById('confFill');
+    if (fill) fill.style.width = confPct + '%';
+  }, 300);
+
+  document.getElementById('resultWrap').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ══════════════ NOTIFICATION SYSTEM ══════════════ */
+function showNotification(r, name) {
+  const sevTagClass = {
+    'Severe'  : 'ntag-sev-severe',
+    'Moderate': 'ntag-sev-moderate',
+    'Mild'    : 'ntag-sev-mild'
+  }[r.disease.severity_level] || 'ntag-sev-mild';
+
+  const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const urgTag  = r.urgent ? `<span class="notif-tag ntag-urgent">🚨 URGENT</span>` : '';
+  const id      = 'notif_' + Date.now();
+
+  const html = `
+  <div class="notif" id="${id}">
+    <div class="notif-top-bar"></div>
+    <div class="notif-inner">
+      <div class="notif-header">
+        <div class="notif-app-icon">⚕</div>
+        <div><div class="notif-app-name">HealthEngineer AI</div></div>
+        <div class="notif-time">${timeStr}</div>
+        <button class="notif-close" onclick="dismissNotif('${id}')">✕</button>
+      </div>
+      <div class="notif-title"><span class="notif-vibrate">📳</span> Diagnosis Ready for ${name}!</div>
+      <div class="notif-body">Your AI-powered diagnosis has been successfully generated. Review your results below.</div>
+      <div class="notif-tags">
+        <span class="notif-tag ntag-disease">🩺 ${r.disease.name}</span>
+        <span class="notif-tag ${sevTagClass}">${r.disease.severity_level}</span>
+        <span class="notif-tag" style="background:rgba(0,212,255,0.08);color:var(--primary);border:1px solid rgba(0,212,255,0.2);">${r.disease.confidence} Confidence</span>
+        ${urgTag}
+      </div>
+      <div class="notif-divider"></div>
+      <div class="notif-action">
+        <span style="font-size:12px;color:var(--text3);">💊 ${(r.medicines||[]).length} medicines &nbsp;·&nbsp; 🏥 ${r.specialist}</span>
+        <button class="notif-action-btn" onclick="viewDiagnosis('${id}')">View Report ▶</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('notifContainer').insertAdjacentHTML('beforeend', html);
+
+  // Vibrate on mobile
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+
+  const notifEl = document.getElementById(id);
+  setTimeout(() => notifEl.classList.add('show'), 50);
+  setTimeout(() => dismissNotif(id), 7000);
+
+  // Second medicine notification
+  setTimeout(() => showMedNotif(r), 1300);
+}
+
+function showMedNotif(r) {
+  const id   = 'notif_med_' + Date.now();
+  const meds = (r.medicines || []).map(m => m.name).slice(0, 2).join(', ');
+  const html = `
+  <div class="notif" id="${id}">
+    <div class="notif-top-bar" style="animation-duration:5s;background:linear-gradient(90deg,var(--accent),#00d4ff);"></div>
+    <div class="notif-inner">
+      <div class="notif-header">
+        <div class="notif-app-icon" style="background:linear-gradient(135deg,#003d20,#007a3d);">💊</div>
+        <div><div class="notif-app-name" style="color:var(--accent);">Medicine Alert</div></div>
+        <div class="notif-time">${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>
+        <button class="notif-close" onclick="dismissNotif('${id}')">✕</button>
+      </div>
+      <div class="notif-title" style="color:#ccfce7;">Medicines Recommended</div>
+      <div class="notif-body">
+        ${meds ? `<strong style="color:var(--accent);">${meds}</strong> and more suggested for <strong>${r.disease.name}</strong>.` : 'Check your report for medicine details.'}
+      </div>
+      <div class="notif-divider"></div>
+      <div class="notif-action">
+        <span style="font-size:12px;color:var(--text3);">Always consult a doctor before use</span>
+        <button class="notif-action-btn" style="color:var(--accent);" onclick="dismissNotif('${id}')">Dismiss</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('notifContainer').insertAdjacentHTML('beforeend', html);
+  const el = document.getElementById(id);
+  setTimeout(() => el.classList.add('show'), 50);
+  setTimeout(() => dismissNotif(id), 6000);
+}
+
+function dismissNotif(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('hide');
+  setTimeout(() => el.remove(), 450);
+}
+
+function viewDiagnosis(id) {
+  dismissNotif(id);
+  document.getElementById('resultWrap').scrollIntoView({ behavior: 'smooth' });
+}
+
+updateSteps();
+</script>
+</body>
+</html>
